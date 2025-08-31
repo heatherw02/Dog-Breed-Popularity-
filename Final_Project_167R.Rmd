@@ -1,0 +1,262 @@
+---
+title: "Final Project: A Data Analysis Narrative"
+author: "Heather Wei"
+date: ""
+format: 
+  html:
+    embed-resources: true
+    code-tools: true
+    code-summary: "Code"
+---
+ 
+Loading Packages
+```{r}
+# LOAD ANY RELEVANT PACKAGES HERE
+library(ggplot2)
+library(tidyverse)
+```
+
+Loading Datasets
+```{r}
+#From this dataset I want the cost of first purchasing the dog vs the life time cost of the dog
+dog_cost <- read_csv("C:/Users/heath/OneDrive/Documents/Math167R/project/best_in_show.csv")
+
+#Breed Rank from 2013 to 2020
+breed_rank <- read_csv("C:/Users/heath/OneDrive/Documents/Math167R/project/breed_rank.csv")
+
+#From this dataset I can get how big and smart a dog breed is. 
+characteristic <- read_csv("C:/Users/heath/OneDrive/Documents/Math167R/project/Dog Intelligence.csv")
+```
+
+
+
+1) How do the top five dogs compare with the bottom four dogs based on intelligence and size in 2020? Does intelligence and size play a key role in popularity?
+
+This is the selected top 5 and bottom 5 dog breed I obtained from breed_rank.cvs. Note: for bottom 4 I hand chose to be consistent with the dataset Dog Intelligence.csv.
+```{r}
+# Filter the top 5 based on 2020 ranks from the breed_rank dataset
+top_five_2020 <- breed_rank |> 
+  arrange(`2020 Rank`) |>  # Sort by rank in 2020 (ascending)
+  slice(1:5)       |>    # Select the top 5 dogs
+   mutate(category = "Top 5")  # Add the category column
+
+#Hand-pick bottom dogs and create a data frame
+bottom_four_2020 <- data.frame(
+  Breed = c("English Foxhound", "Harrier", "American Foxhound", "Finnish Spitz"
+            , "Gordon Setter"),
+  category = "Bottom 5"  # Add the category column
+)
+
+# Combine the top and bottom dogs into one dataset
+selected_breeds <- bind_rows(top_five_2020, bottom_four_2020)
+
+
+```
+
+New Graph Idea
+```{r}
+
+# Merge the selected breeds with the characteristic dataset to include intelligence and height
+comparison_data1 <- characteristic |>
+  inner_join(selected_breeds, by = "Breed") 
+
+# Normalize 'reps' and 'height' for better comparability
+comparison_data1 <- comparison_data1 |>
+  mutate(
+    normalized_reps = (reps_upper - min(reps_upper)) / (max(reps_upper) - min(reps_upper)),
+    normalized_height = (height_high_inches - min(height_high_inches)) / (max(height_high_inches) - min(height_high_inches))
+  )
+
+
+# Create the scatterplot with normalized data
+ggplot(comparison_data1, aes(x = normalized_reps, y = normalized_height, color = category)) +
+  geom_point(size = 3) +  # Plot points for normalized values
+  labs(
+    title = "Comparison of Top 5 and Bottom 5 Dogs in 2020 by Intelligence and Size",
+    x = "Normalized Reps (Commands Performed)",
+    y = "Normalized Height (Tallest Each Dog Can Be)",
+    color = "Category"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "top",  # Move the legend to the top for clarity
+    plot.title = element_text(hjust = 0.5)  # Center-align the title
+  )
+
+
+# Summarize data for mean and confidence intervals for intelligence
+summary_reps <- comparison_data1 %>%
+  group_by(category) %>%
+  summarize(
+    mean_reps = mean(normalized_reps),
+    sd_reps = sd(normalized_reps),
+    n = n(),
+    error_margin = qt(0.975, df = n - 1) * (sd_reps / sqrt(n)),
+    lower_ci = mean_reps - error_margin,
+    upper_ci = mean_reps + error_margin
+  )
+
+# Summarize data for mean and confidence intervals for height
+summary_height <- comparison_data1 %>%
+  group_by(category) %>%
+  summarize(
+    mean_height = mean(normalized_height),
+    sd_height = sd(normalized_height),
+    n = n(),
+    error_margin = qt(0.975, df = n - 1) * (sd_height / sqrt(n)),
+    lower_ci = mean_height - error_margin,
+    upper_ci = mean_height + error_margin
+  )
+
+# Plot for intelligence (reps)
+ggplot(summary_reps, aes(x = category, y = mean_reps, fill = category)) +
+  geom_bar(stat = "identity", width = 0.5) +
+  geom_errorbar(aes(ymin = lower_ci, ymax = upper_ci), width = 0.2) +
+  labs(
+    title = "Mean Intelligence (Reps) with Confidence Intervals",
+    x = "Category",
+    y = "Mean Normalized Reps (Intelligence)"
+  ) +
+  theme_minimal()
+
+# Plot for size (height)
+ggplot(summary_height, aes(x = category, y = mean_height, fill = category)) +
+  geom_bar(stat = "identity", width = 0.5) +
+  geom_errorbar(aes(ymin = lower_ci, ymax = upper_ci), width = 0.2) +
+  labs(
+    title = "Mean Height (Size) with Confidence Intervals",
+    x = "Category",
+    y = "Mean Normalized Height (Size)"
+  ) +
+  theme_minimal()
+
+
+```
+
+Statistical Analysis
+```{r}
+# Two-sample t-test for normalized_reps
+t.test(normalized_reps ~ category, data = comparison_data1)
+
+# Two-sample t-test for normalized_height
+t.test(normalized_height ~ category, data = comparison_data1)
+
+```
+
+2) Does the popularity of a dog affect the price of the dog? 
+
+This is the selected top 5 and bottom 5 dog breed I obtained from breed_rank.cvs. Note: for bottom 5 I hand chose to be consistent with the dataset best_in_show.csv.
+```{r}
+# Filter the top 5 based on 2020 ranks from the breed_rank dataset
+top_five_2020 <- breed_rank |> 
+  arrange(`2020 Rank`) |>  # Sort by rank in 2020 (ascending)
+  slice(1:5)       |>    # Select the top 5 dogs
+   mutate(category = "Top 5")  # Add the category column
+
+#Hand-pick bottom dogs and create a data frame
+bottom_four_2020 <- data.frame(
+  Breed = c("Welsh Springer Spaniel", "Australian Terrier", "Bedlington Terrier",
+             "Briard", "Affenpinscher"),
+  category = "Bottom 5"  # Add the category column
+)
+
+# Combine the top and bottom dogs into one dataset
+selected_breeds <- bind_rows(top_five_2020, bottom_four_2020)
+
+
+```
+
+```{r}
+
+# Select only the desired columns from dog_cost before merging
+dog_cost_filtered <- dog_cost |>
+  select(Breed,`LIFETIME COST, $`, `4a average purchase price, US$`)
+
+# Merge filtered dog_cost with selected_breeds
+comparison_data2 <- selected_breeds |>
+  inner_join(dog_cost_filtered, by = "Breed")
+
+#want only selected columns
+clean_data <- comparison_data2 |>
+  select(`LIFETIME COST, $`, `4a average purchase price, US$`, category) |>
+  filter(!is.na(`LIFETIME COST, $`), !is.na(`4a average purchase price, US$`))
+
+# Remove non-numeric characters and convert to numeric
+# need this because an error keeo getting $ and , confused
+clean_data$`LIFETIME COST, $` <- as.numeric(gsub("[^0-9.]", "", clean_data$`LIFETIME COST, $`))
+clean_data$`4a average purchase price, US$` <- as.numeric(gsub("[^0-9.]", "", clean_data$`4a average purchase price, US$`))
+
+
+# Verify the data types
+str(clean_data)  # Ensure both columns are numeric
+
+# Fit the linear regression model
+lm_model <- lm(`LIFETIME COST, $` ~ `4a average purchase price, US$`, data = clean_data)
+
+# Display the summary of the regression model
+summary(lm_model)
+
+# Scatterplot with regression line
+ggplot(clean_data, aes(x = `4a average purchase price, US$`, y = `LIFETIME COST, $`, color = category)) +
+  geom_point(size = 3) +  # Scatterplot points
+  geom_smooth(method = "lm", color = "red", se = TRUE) +  # Regression line with confidence interval
+  labs(
+    title = "Relationship Between Lifetime Cost and Purchase Cost",
+    x = "Purchase Cost (US$)",
+    y = "Lifetime Cost (US$)",
+    color = "Category"
+  ) +
+  theme_minimal()
+
+```
+
+
+3) How consistent were the top five dogs from 2013-2020? In other words, how long were they in the top five (by years)?
+
+```{r}
+
+# Identify the columns that represent the rankings (e.g., "2020 Rank", "2019 Rank", etc.)
+rank_columns <- grep("Rank", colnames(breed_rank), value = TRUE)
+
+# Calculate how long each breed was in the top 10 and exclude breeds with 0 years
+popular_breeds <- breed_rank %>%
+  rowwise() %>% 
+  mutate(
+    years_popular = sum(ifelse(c_across(all_of(rank_columns)) <= 10, 1, 0))  # Count top 10 years
+  ) %>%
+  filter(years_popular > 0) %>%  # Exclude breeds with 0 years in the top 10
+  ungroup() %>%
+  select(Breed, years_popular)  # Keep only relevant columns
+
+
+# Create a bar graph of popularity
+ggplot(popular_breeds, aes(x = reorder(Breed, -years_popular), y = years_popular)) +
+  geom_bar(stat = "identity", fill = "steelblue") +  # Bar graph
+  labs(
+    title = "Number of Years Each Dog Was in the Top 10",
+    x = "Breed",
+    y = "Years Popular"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),  # Rotate breed names for clarity
+    plot.title = element_text(hjust = 0.5)  # Center-align title
+  )
+
+```
+
+Statistical Analysis
+```{r}
+# Calculate the confidence interval for the mean years popular
+popular_mean <- mean(popular_breeds$years_popular)
+popular_sd <- sd(popular_breeds$years_popular)
+n <- nrow(popular_breeds)
+
+# 95% Confidence Interval
+error_margin <- qt(0.975, df = n - 1) * (popular_sd / sqrt(n))
+ci_lower <- popular_mean - error_margin
+ci_upper <- popular_mean + error_margin
+
+c(ci_lower, ci_upper)
+
+```
